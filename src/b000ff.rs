@@ -4,7 +4,7 @@
 //! It consists of a header followed by a series of addressed data blocks,
 //! allowing sparse image representation (gaps are filled with 0xFF or 0x00).
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 
 const SIGNATURE: &[u8; 7] = b"B000FF\n";
 
@@ -13,14 +13,6 @@ const SIGNATURE: &[u8; 7] = b"B000FF\n";
 pub struct B000ffHeader {
     pub image_start: u32,
     pub image_length: u32,
-}
-
-/// A single data block within the B000FF image
-#[derive(Debug)]
-pub struct B000ffBlock {
-    pub address: u32,
-    pub size: u32,
-    pub checksum: u32,
 }
 
 /// Parse B000FF header from raw bytes

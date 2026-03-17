@@ -123,7 +123,7 @@ fn process_bin(
     output_dir: &Path,
     extract_rom: bool,
 ) -> Result<()> {
-    let (header, decompressed) = b000ff::decompress(data)
+    let (_header, decompressed) = b000ff::decompress(data)
         .with_context(|| format!("Failed to decompress '{}'", name))?;
 
     let stem = Path::new(name)

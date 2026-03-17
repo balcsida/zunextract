@@ -1,7 +1,7 @@
 //! TUI explorer for browsing Zune firmware contents interactively.
 
 use crate::b000ff;
-use crate::rom::{self, FileEntry, RomImage, TocEntry};
+use crate::rom::{self, RomImage};
 use anyhow::{Context, Result};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
@@ -49,15 +49,12 @@ struct RomImageRef {
 #[derive(Debug, Clone)]
 struct ModuleInfo {
     size: u32,
-    attributes: u32,
     load_offset: u32,
 }
 
 #[derive(Debug, Clone)]
 struct FileInfo {
     real_size: u32,
-    comp_size: u32,
-    attributes: u32,
     is_compressed: bool,
 }
 
@@ -142,7 +139,6 @@ fn rom_image_to_ref(rom: &RomImage) -> RomImageRef {
                     name.clone(),
                     ModuleInfo {
                         size: entry.file_size,
-                        attributes: entry.file_attributes,
                         load_offset: entry.load_offset,
                     },
                 )
@@ -156,8 +152,6 @@ fn rom_image_to_ref(rom: &RomImage) -> RomImageRef {
                     name.clone(),
                     FileInfo {
                         real_size: entry.real_file_size,
-                        comp_size: entry.comp_file_size,
-                        attributes: entry.file_attributes,
                         is_compressed: entry.comp_file_size != entry.real_file_size,
                     },
                 )

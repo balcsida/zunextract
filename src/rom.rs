@@ -17,35 +17,18 @@ const ECEC_SIGNATURE: u32 = 0x43454345;
 /// ROM header structure (84 bytes)
 #[derive(Debug)]
 pub struct RomHdr {
-    pub dll_first: u32,
-    pub dll_last: u32,
     pub phys_first: u32,
     pub phys_last: u32,
     pub num_mods: u32,
-    pub ram_start: u32,
-    pub ram_free: u32,
-    pub ram_end: u32,
-    pub num_copy_entries: u32,
-    pub copy_offset: u32,
-    pub profile_len: u32,
-    pub profile_offset: u32,
     pub num_files: u32,
     pub kernel_flags: u32,
-    pub fs_ram_percent: u32,
-    pub drivglob_start: u32,
-    pub drivglob_len: u32,
     pub cpu_type: u16,
-    pub misc_flags: u16,
-    pub extensions: u32,
-    pub tracking_start: u32,
-    pub tracking_len: u32,
 }
 
 /// TOC entry for a module (32 bytes)
 #[derive(Debug)]
 pub struct TocEntry {
     pub file_attributes: u32,
-    pub file_time: u64,
     pub file_size: u32,
     pub file_name_addr: u32,
     pub e32_offset: u32,
@@ -57,7 +40,6 @@ pub struct TocEntry {
 #[derive(Debug)]
 pub struct FileEntry {
     pub file_attributes: u32,
-    pub file_time: u64,
     pub real_file_size: u32,
     pub comp_file_size: u32,
     pub file_name_addr: u32,
@@ -71,12 +53,8 @@ pub struct E32Rom {
     pub image_flags: u16,
     pub entry_rva: u32,
     pub vbase: u32,
-    pub subsys_major: u16,
-    pub subsys_minor: u16,
     pub stack_max: u32,
     pub vsize: u32,
-    pub sect14_rva: u32,
-    pub sect14_size: u32,
     pub timestamp: u32,
     // info[9] - 9 data directory entries (rva, size pairs) = 72 bytes
     pub data_dirs: Vec<(u32, u32)>,
@@ -90,7 +68,6 @@ pub struct O32Rom {
     pub rva: u32,
     pub psize: u32,
     pub data_ptr: u32,
-    pub real_addr: u32,
     pub flags: u32,
 }
 
@@ -119,13 +96,6 @@ fn read_u32(data: &[u8], offset: usize) -> Result<u32> {
         return Err(anyhow!("Read u32 out of bounds at offset {:#x}", offset));
     }
     Ok(u32::from_le_bytes(data[offset..offset + 4].try_into()?))
-}
-
-fn read_u64(data: &[u8], offset: usize) -> Result<u64> {
-    if offset + 8 > data.len() {
-        return Err(anyhow!("Read u64 out of bounds at offset {:#x}", offset));
-    }
-    Ok(u64::from_le_bytes(data[offset..offset + 8].try_into()?))
 }
 
 /// Read a null-terminated ASCII string from the image
@@ -194,28 +164,12 @@ fn parse_romhdr(data: &[u8], offset: usize) -> Result<RomHdr> {
     }
 
     Ok(RomHdr {
-        dll_first: read_u32(data, offset)?,
-        dll_last: read_u32(data, offset + 4)?,
         phys_first: read_u32(data, offset + 8)?,
         phys_last: read_u32(data, offset + 12)?,
         num_mods: read_u32(data, offset + 16)?,
-        ram_start: read_u32(data, offset + 20)?,
-        ram_free: read_u32(data, offset + 24)?,
-        ram_end: read_u32(data, offset + 28)?,
-        num_copy_entries: read_u32(data, offset + 32)?,
-        copy_offset: read_u32(data, offset + 36)?,
-        profile_len: read_u32(data, offset + 40)?,
-        profile_offset: read_u32(data, offset + 44)?,
         num_files: read_u32(data, offset + 48)?,
         kernel_flags: read_u32(data, offset + 52)?,
-        fs_ram_percent: read_u32(data, offset + 56)?,
-        drivglob_start: read_u32(data, offset + 60)?,
-        drivglob_len: read_u32(data, offset + 64)?,
         cpu_type: read_u16(data, offset + 68)?,
-        misc_flags: read_u16(data, offset + 70)?,
-        extensions: read_u32(data, offset + 72)?,
-        tracking_start: read_u32(data, offset + 76)?,
-        tracking_len: read_u32(data, offset + 80)?,
     })
 }
 
@@ -223,7 +177,6 @@ fn parse_romhdr(data: &[u8], offset: usize) -> Result<RomHdr> {
 fn parse_toc_entry(data: &[u8], offset: usize) -> Result<TocEntry> {
     Ok(TocEntry {
         file_attributes: read_u32(data, offset)?,
-        file_time: read_u64(data, offset + 4)?,
         file_size: read_u32(data, offset + 12)?,
         file_name_addr: read_u32(data, offset + 16)?,
         e32_offset: read_u32(data, offset + 20)?,
@@ -236,7 +189,6 @@ fn parse_toc_entry(data: &[u8], offset: usize) -> Result<TocEntry> {
 fn parse_file_entry(data: &[u8], offset: usize) -> Result<FileEntry> {
     Ok(FileEntry {
         file_attributes: read_u32(data, offset)?,
-        file_time: read_u64(data, offset + 4)?,
         real_file_size: read_u32(data, offset + 12)?,
         comp_file_size: read_u32(data, offset + 16)?,
         file_name_addr: read_u32(data, offset + 20)?,
@@ -254,12 +206,8 @@ fn parse_e32_rom(data: &[u8], offset: usize) -> Result<E32Rom> {
     let image_flags = read_u16(data, offset + 2)?;
     let entry_rva = read_u32(data, offset + 4)?;
     let vbase = read_u32(data, offset + 8)?;
-    let subsys_major = read_u16(data, offset + 12)?;
-    let subsys_minor = read_u16(data, offset + 14)?;
     let stack_max = read_u32(data, offset + 16)?;
     let vsize = read_u32(data, offset + 20)?;
-    let sect14_rva = read_u32(data, offset + 24)?;
-    let sect14_size = read_u32(data, offset + 28)?;
     let timestamp = read_u32(data, offset + 32)?;
 
     // 9 data directory entries at offset+36, each 8 bytes (rva, size)
@@ -278,12 +226,8 @@ fn parse_e32_rom(data: &[u8], offset: usize) -> Result<E32Rom> {
         image_flags,
         entry_rva,
         vbase,
-        subsys_major,
-        subsys_minor,
         stack_max,
         vsize,
-        sect14_rva,
-        sect14_size,
         timestamp,
         data_dirs,
         subsys,
@@ -301,7 +245,6 @@ fn parse_o32_rom(data: &[u8], offset: usize) -> Result<O32Rom> {
         rva: read_u32(data, offset + 4)?,
         psize: read_u32(data, offset + 8)?,
         data_ptr: read_u32(data, offset + 12)?,
-        real_addr: read_u32(data, offset + 16)?,
         flags: read_u32(data, offset + 20)?,
     })
 }
