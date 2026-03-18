@@ -1,4 +1,5 @@
 mod b000ff;
+mod cecompress;
 mod rom;
 mod tui;
 

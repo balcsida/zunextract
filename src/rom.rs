@@ -9,6 +9,7 @@
 //! - TOC entries for modules (with e32_rom/o32_rom PE-like structures)
 //! - File entries for data files
 
+use crate::cecompress;
 use anyhow::{anyhow, Context, Result};
 use std::path::Path;
 
@@ -473,8 +474,31 @@ fn build_pe(
             let is_compressed = sect.flags & IMAGE_SCN_COMPRESSED != 0;
 
             if is_compressed {
-                // Can't decompress CECompress data yet - write zeros
-                pe.resize(pe.len() + raw_size as usize, 0);
+                // Decompress CECompress (LZX) data
+                let data_offset = addr_to_offset(sect.data_ptr, virtual_base);
+                match data_offset {
+                    Ok(off) if off + sect.psize as usize <= data.len() => {
+                        let compressed = &data[off..off + sect.psize as usize];
+                        match cecompress::decompress(compressed, sect.vsize) {
+                            Ok(decompressed) => {
+                                let copy_len = decompressed.len().min(raw_size as usize);
+                                pe.extend_from_slice(&decompressed[..copy_len]);
+                                let pad = raw_size as usize - copy_len;
+                                pe.resize(pe.len() + pad, 0);
+                            }
+                            Err(e) => {
+                                eprintln!(
+                                    "    Warning: CECompress decompression failed: {} - writing zeros",
+                                    e
+                                );
+                                pe.resize(pe.len() + raw_size as usize, 0);
+                            }
+                        }
+                    }
+                    _ => {
+                        pe.resize(pe.len() + raw_size as usize, 0);
+                    }
+                }
             } else {
                 // Read data from the image
                 let data_offset = addr_to_offset(sect.data_ptr, virtual_base);
@@ -561,7 +585,7 @@ fn extract_module(
 
     let has_compressed = sections.iter().any(|s| s.flags & IMAGE_SCN_COMPRESSED != 0);
     if has_compressed {
-        eprintln!("    Note: some sections are compressed (CECompress) - data may be incomplete");
+        eprintln!("    Note: some sections are compressed (CECompress) - decompressing");
     }
 
     build_pe(data, &e32, &sections, virtual_base, cpu_type)
@@ -584,10 +608,22 @@ fn extract_file(data: &[u8], entry: &FileEntry, virtual_base: u32) -> Result<Vec
     }
 
     if is_compressed {
-        eprintln!(
-            "    Note: file is compressed ({} -> {} bytes) - extracting raw compressed data",
-            entry.comp_file_size, entry.real_file_size
-        );
+        let compressed = &data[data_offset..data_offset + data_size];
+        match cecompress::decompress(compressed, entry.real_file_size) {
+            Ok(decompressed) => {
+                eprintln!(
+                    "    Decompressed file ({} -> {} bytes)",
+                    entry.comp_file_size, decompressed.len()
+                );
+                return Ok(decompressed);
+            }
+            Err(e) => {
+                eprintln!(
+                    "    Warning: decompression failed ({} -> {} bytes): {} - extracting raw",
+                    entry.comp_file_size, entry.real_file_size, e
+                );
+            }
+        }
     }
 
     Ok(data[data_offset..data_offset + data_size].to_vec())

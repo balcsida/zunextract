@@ -2,7 +2,7 @@
 
 A command-line tool for extracting files from Zune HD (Windows CE 6.0) firmware images.
 
-Handles the full firmware pipeline: **CAB → B000FF BIN → NB0 → Windows CE XIP ROM** — extracting modules (DLLs/EXEs) and data files, with PE reconstruction.
+Handles the full firmware pipeline: **CAB → B000FF BIN → NB0 → Windows CE XIP ROM** — extracting modules (DLLs/EXEs) and data files, with PE reconstruction and **CECompress (LZX) decompression**.
 
 ## TUI Explorer
 
@@ -62,9 +62,17 @@ Zune HD firmware uses a layered format:
 3. **NB0** — Raw flat binary image (decompressed from BIN)
 4. **XIP ROM** — Windows CE ROM filesystem with ECEC signature, ROMHDR, modules (PE executables), and data files
 
+## Tested Firmware
+
+Tested with **Zune HD firmware v4.5** (`PavoBaseline.cab` from `Zune040500109`):
+
+- **SHA-256:** `d6f7f7587845a321f86d1c7df641fb020201c7788666b05d7f74af8c69420cb1`
+- 146 modules and 29 files extracted successfully from `NK.bin`
+- All 15 CECompress-compressed files decompressed correctly
+- All compressed PE sections decompressed without errors
+
 ## Limitations
 
-- **CECompress** decompression is not implemented — compressed PE sections and files are extracted as raw compressed data
 - Only standard XIP ROM images are supported (ECEC signature required)
 
 ## License
